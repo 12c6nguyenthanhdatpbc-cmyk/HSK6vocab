@@ -39,7 +39,7 @@
       transform: rotateY(180deg);
     }
     #swipeCardWrap {
-      touch-action: none;
+      touch-action: pan-y;
       will-change: transform, opacity;
     }
     .swipe-spring {
@@ -260,6 +260,20 @@
         </div>
         <div id="lessonCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
+
+      <!-- Top Weak / Frequently Forgotten Words Widget -->
+      <div id="weakWordsWidget" class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-[#830D57]"></i> Từ cần chú ý (Hay quên gần đây)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Nhóm từ bạn bấm Quên nhiều lần hoặc đang ở Hộp 1 — nên liếc nhanh mỗi ngày.</p>
+          </div>
+          <button id="quickReviewWeakBtn" class="px-3.5 py-2 rounded-xl bg-[#830D57] hover:bg-[#6b0a47] text-white text-xs font-semibold transition shrink-0">Ôn cấp tốc nhóm này →</button>
+        </div>
+        <div id="weakWordsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
     </section>
 
     <!-- ==================== TAB 2: STUDY SRS ==================== -->
@@ -278,13 +292,20 @@
           </button>
         </div>
 
-        <div class="flex items-center justify-between sm:justify-end gap-3">
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+          <button id="fcUndoBtn" disabled class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 text-xs font-semibold transition flex items-center gap-1" title="Hoàn tác thẻ vừa quét">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Hoàn tác
+          </button>
+          <button id="fcShuffleBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1" title="Trộn ngẫu nhiên thứ tự thẻ">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Trộn thẻ
+          </button>
           <button id="toggleDirectionBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5" title="Đổi chiều mặt trước thẻ">
             <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
             <span id="directionLabel">Hán → Việt</span>
           </button>
-          <div class="text-xs font-semibold text-slate-500">
-            Còn lại: <span id="queueRemaining" class="text-[#1B2B73] font-bold">0</span> thẻ
+          <div class="flex items-center gap-2 text-xs font-semibold">
+            <span class="text-slate-600">Đã nhớ: <strong id="sessionMasteredText" class="text-[#2F885B]">0/0</strong></span>
+            <span id="sessionRetryBadge" class="hidden px-2 py-0.5 rounded-full bg-[#830D57]/10 text-[#830D57] font-bold">Ôn lại: 0</span>
           </div>
         </div>
       </div>
@@ -292,13 +313,17 @@
       <!-- MODE A: FLASHCARD SRS -->
       <div id="mode-flashcard" class="study-mode-panel">
         <div id="flashcardStage" class="max-w-2xl mx-auto space-y-4">
+          <!-- Session Mastery Progress Bar -->
+          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="sessionProgressBar" class="bg-[#2F885B] h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+
           <!-- Swipe Hint Bar -->
-          <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-500">
-            <span>👆 Chạm để lật thẻ</span>
-            <span class="text-[#830D57]">← Quên</span>
-            <span class="text-[#DE823B]">↑ Khó</span>
-            <span class="text-[#2F885B]">→ Nhớ</span>
-            <span class="text-[#1B2B73]">↓ Thuộc làu</span>
+          <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-medium text-slate-500">
+            <span>👆 Chạm để lật</span>
+            <span class="text-[#830D57]">← Vuốt trái: Quên</span>
+            <span class="text-[#2F885B]">→ Vuốt phải: Nhớ</span>
+            <span class="text-slate-400">(hoặc bấm 4 mức bên dưới)</span>
           </div>
 
           <!-- Card Container -->
@@ -317,6 +342,7 @@
                     <span id="fcTypeBadge" class="px-2.5 py-0.5 rounded-full bg-[#C84F96]/15 text-[#830D57] text-xs font-semibold">Loại</span>
                   </div>
                   <div class="flex items-center gap-1.5">
+                    <span id="fcRetryTag" class="hidden px-2 py-0.5 rounded-full bg-[#DE823B]/15 text-[#DE823B] text-[11px] font-bold">↺ Ôn lại</span>
                     <span id="fcBoxBadge" class="text-xs font-semibold text-slate-400">Hộp 0</span>
                     <button id="fcSpeakFrontBtn" type="button" class="p-2 rounded-full bg-[#1B2B73]/10 text-[#1B2B73] hover:bg-[#1B2B73]/15 transition" title="Nghe phát âm tiếng Trung">
                       <i data-lucide="volume-2" class="w-4 h-4"></i>
@@ -326,7 +352,13 @@
 
                 <div class="my-auto text-center py-4 space-y-3">
                   <div id="fcFrontMain" class="zh text-3xl sm:text-4xl font-bold text-slate-900 leading-snug break-words"></div>
+                  <div id="fcFrontHint" class="hidden inline-block px-3 py-1 rounded-full bg-[#1D8999]/10 text-[#1D8999] text-sm font-semibold"></div>
                   <div id="fcFrontSub" class="text-sm text-slate-400">Bấm vào thẻ để xem đáp án & mở rộng</div>
+                  <div>
+                    <button id="fcHintBtn" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition">
+                      <i data-lucide="lightbulb" class="w-3.5 h-3.5 text-[#DE823B]"></i> Gợi ý
+                    </button>
+                  </div>
                 </div>
 
                 <div class="text-center text-xs text-slate-400 flex items-center justify-center gap-1.5">
@@ -378,7 +410,7 @@
             </button>
             <button data-rate="hard" class="srs-rate-btn py-2.5 px-2 rounded-xl bg-[#DE823B]/10 hover:bg-[#DE823B]/20 border border-[#DE823B]/30 text-[#DE823B] transition flex flex-col items-center">
               <span class="font-bold text-xs sm:text-sm">↑ Khó</span>
-              <span class="text-[10px] opacity-80">1 ngày</span>
+              <span class="text-[10px] opacity-80">Ôn lại sau</span>
             </button>
             <button data-rate="good" class="srs-rate-btn py-2.5 px-2 rounded-xl bg-[#2F885B]/10 hover:bg-[#2F885B]/15 border border-[#2F885B]/30 text-[#2F885B] transition flex flex-col items-center">
               <span class="font-bold text-xs sm:text-sm">→ Nhớ</span>
@@ -399,8 +431,9 @@
           <h3 class="text-xl font-bold text-slate-900">Hoàn thành phiên SRS hôm nay!</h3>
           <p class="text-sm text-slate-600">Bạn đã xử lý hết các thẻ đến hạn và chỉ tiêu từ mới trong ngày. Hãy làm thêm Mini-Test để khóa chặt kiến thức.</p>
           <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+            <button id="reviewWeakCardsBtn" class="px-4 py-2.5 rounded-xl bg-[#830D57] text-white text-sm font-semibold hover:bg-[#6b0a47] transition">Ôn lại từ chưa nhớ (Hộp 1)</button>
             <button id="extraPracticeBtn" class="px-4 py-2.5 rounded-xl bg-[#1B2B73] text-white text-sm font-semibold hover:bg-[#15225c] transition">Học thêm 10 thẻ nữa</button>
-            <button id="goQuizFromDoneBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition">Làm Mini-Test ngay</button>
+            <button id="goQuizFromDoneBtn" class="px-4 py-2.5 rounded-xl bg-[#1D8999] text-white text-sm font-semibold hover:bg-[#176f7d] transition">Kiểm tra chốt phiên (Từ vừa học)</button>
           </div>
         </div>
       </div>
@@ -532,6 +565,23 @@
             <button id="resetProgressBtn" class="px-3 py-2 rounded-xl bg-[#830D57]/10 hover:bg-[#830D57]/20 text-[#830D57] text-xs font-semibold">Đặt lại tiến độ SRS</button>
           </div>
           <div id="syncStatusText" class="text-[11px] text-slate-400">Chưa kết nối API — đang chạy trên kho dữ liệu mẫu tích hợp.</div>
+        </div>
+      </div>
+
+      <!-- Backup & Cross-Device Progress Sync -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-4 h-4 text-[#2F885B]"></i> Sao lưu & Chuyển tiến độ sang thiết bị khác
+            </h3>
+            <p class="text-xs text-slate-500">Xuất mã tiến độ SRS (lịch ôn Hộp 1–5 & Streak) để lưu dự phòng hoặc dán sang điện thoại/máy tính khác.</p>
+          </div>
+          <button id="exportProgressBtn" class="px-3.5 py-2 rounded-xl bg-[#2F885B] hover:bg-[#256f49] text-white text-xs font-semibold shrink-0">Sao chép mã tiến độ</button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="importProgressInput" type="text" placeholder="Dán mã tiến độ đã sao lưu vào đây để khôi phục..." class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#1D8999]" />
+          <button id="importProgressBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shrink-0">Khôi phục tiến độ</button>
         </div>
       </div>
 
@@ -712,6 +762,12 @@
     let studyMode = 'flashcard';
     let studyDirection = 'zh-vi'; // 'zh-vi' | 'vi-zh'
     let studyQueue = [];
+    let sessionTotal = 0;
+    let sessionMastered = 0;
+    let sessionRequeueMap = {};
+    let sessionStudiedIds = [];
+    let newCardsByDeck = {};
+    let lastActionSnapshot = null;
     let isFlipped = false;
 
     // Frame & Cloze state
@@ -866,6 +922,11 @@
       const remainingNewQuota = includeExtraNew ? 10 : Math.max(0, state.stats.dailyGoal - state.stats.newToday);
       const selectedNew = fresh.slice(0, remainingNewQuota);
       studyQueue = [...due, ...selectedNew];
+      sessionTotal = studyQueue.length;
+      sessionMastered = 0;
+      sessionRequeueMap = {};
+      sessionStudiedIds = [];
+      lastActionSnapshot = null;
     }
 
     // ==================== NAVIGATION ====================
@@ -970,7 +1031,10 @@
           <div data-deck="${escapeHtml(d)}" class="lesson-card cursor-pointer rounded-2xl border p-4 transition flex flex-col justify-between gap-3 ${active ? 'border-[#1B2B73] bg-[#1B2B73]/[0.04] ring-1 ring-[#1B2B73]/25' : 'border-slate-200 bg-white hover:border-slate-300'}">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <div class="font-bold text-slate-900 text-sm truncate">${escapeHtml(d)}</div>
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-bold text-slate-900 text-sm truncate">${escapeHtml(d)}</span>
+                  ${newCardsByDeck[d] ? `<span class="px-1.5 py-0.5 rounded-full bg-[#DE823B]/15 text-[#DE823B] text-[10px] font-bold shrink-0">+${newCardsByDeck[d]} mới</span>` : ''}
+                </div>
                 <div class="text-xs text-slate-500 mt-0.5">${dCards.length} từ • ${dDue} đến hạn • ${dNew} mới</div>
               </div>
               <span class="w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${active ? 'bg-[#1B2B73] text-white' : 'border border-slate-300 bg-white text-transparent'}">
@@ -1025,6 +1089,38 @@
           </div>
         `;
       }).join('');
+
+      // Render Top Weak / Frequently Forgotten Words
+      const weakPool = state.cards
+        .map(c => ({ card: c, prog: state.progress[c.id] }))
+        .filter(x => x.prog && (x.prog.box === 1 || (x.prog.lapses || 0) > 0))
+        .sort((a, b) => (b.prog.lapses || 0) - (a.prog.lapses || 0))
+        .slice(0, 6);
+
+      const weakListEl = document.getElementById('weakWordsList');
+      const quickWeakBtn = document.getElementById('quickReviewWeakBtn');
+      if (weakPool.length === 0) {
+        weakListEl.innerHTML = '<div class="col-span-full text-xs text-slate-400 py-2">Chưa có từ nào bị đánh dấu Quên. Khi bạn ôn tập, các từ hay quên sẽ tự động hiện ở đây để nhắc lại mỗi ngày.</div>';
+        quickWeakBtn.classList.add('hidden');
+      } else {
+        quickWeakBtn.classList.remove('hidden');
+        weakListEl.innerHTML = weakPool.map(({ card, prog }) => `
+          <div class="rounded-xl border border-[#830D57]/20 bg-[#830D57]/[0.03] p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="zh font-bold text-slate-900 text-sm truncate">${escapeHtml(card.hanzi)}</div>
+              <div class="text-xs text-slate-500 truncate">${escapeHtml(card.meaning)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-full bg-[#830D57]/10 text-[#830D57] text-[10px] font-bold">${prog.lapses || 1} lần quên</span>
+              <button type="button" data-weak-speak="${escapeHtml(card.hanzi)}" class="weak-speak-btn p-1.5 rounded-lg text-slate-500 hover:text-[#1B2B73] hover:bg-white">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (window.lucide) lucide.createIcons();
     }
 
     // ==================== TAB 2: STUDY VIEW ====================
@@ -1048,10 +1144,21 @@
     }
 
     function renderFlashcard() {
-      document.getElementById('queueRemaining').textContent = studyQueue.length;
+      const retryCount = Object.keys(sessionRequeueMap).length;
+      document.getElementById('sessionMasteredText').textContent = `${sessionMastered}/${sessionTotal}`;
+      const pct = sessionTotal > 0 ? Math.round((sessionMastered / sessionTotal) * 100) : 0;
+      document.getElementById('sessionProgressBar').style.width = `${pct}%`;
+      const retryBadge = document.getElementById('sessionRetryBadge');
+      if (retryCount > 0) {
+        retryBadge.textContent = `Ôn lại: ${retryCount}`;
+        retryBadge.classList.remove('hidden');
+      } else {
+        retryBadge.classList.add('hidden');
+      }
       const stage = document.getElementById('flashcardStage');
       const done = document.getElementById('flashcardDoneState');
 
+      document.getElementById('fcUndoBtn').disabled = !lastActionSnapshot;
       if (studyQueue.length === 0) {
         stage.classList.add('hidden');
         done.classList.remove('hidden');
@@ -1065,6 +1172,9 @@
       const prog = state.progress[card.id] || { box: 0 };
       isFlipped = false;
       document.getElementById('flashcardEl').classList.remove('flipped');
+      document.getElementById('fcFrontHint').classList.add('hidden');
+      document.getElementById('fcHintBtn').classList.remove('hidden');
+      document.getElementById('fcUndoBtn').disabled = !lastActionSnapshot;
       const wrap = document.getElementById('swipeCardWrap');
       wrap.classList.add('swipe-spring');
       wrap.style.transform = '';
@@ -1074,6 +1184,13 @@
       document.getElementById('fcDeckBadge').textContent = card.deck || 'Chung';
       document.getElementById('fcTypeBadge').textContent = card.type || 'Từ vựng';
       document.getElementById('fcBoxBadge').textContent = prog.box === 0 ? 'Thẻ mới' : `Hộp ${prog.box}`;
+      const retryTag = document.getElementById('fcRetryTag');
+      if (sessionRequeueMap[card.id]) {
+        retryTag.textContent = sessionRequeueMap[card.id] === 'again' ? '↺ Quên • Ôn lại' : '↺ Khó • Ôn lại';
+        retryTag.classList.remove('hidden');
+      } else {
+        retryTag.classList.add('hidden');
+      }
 
       const frontMain = document.getElementById('fcFrontMain');
       const frontSub = document.getElementById('fcFrontSub');
@@ -1118,35 +1235,65 @@
 
     function rateCurrentCard(rate) {
       if (studyQueue.length === 0) return;
+      const peekCard = studyQueue[0];
+      lastActionSnapshot = {
+        studyQueue: studyQueue.slice(),
+        sessionTotal,
+        sessionMastered,
+        sessionRequeueMap: Object.assign({}, sessionRequeueMap),
+        cardId: peekCard.id,
+        prevProgress: state.progress[peekCard.id] ? Object.assign({}, state.progress[peekCard.id]) : null,
+        prevStats: Object.assign({}, state.stats)
+      };
       const card = studyQueue.shift();
+      if (!sessionStudiedIds.includes(card.id)) sessionStudiedIds.push(card.id);
       const today = todayStr();
       const prev = state.progress[card.id] || { box: 0, lapses: 0 };
       const wasNew = prev.box === 0;
+      const wasRetried = Boolean(sessionRequeueMap[card.id]);
 
       let newBox = prev.box;
       let lapses = prev.lapses || 0;
 
-      if (rate === 'again') {
-        newBox = 1;
-        lapses++;
-        studyQueue.push(card); // Re-queue immediately in this session
-      } else if (rate === 'hard') {
-        newBox = Math.max(1, prev.box);
-      } else if (rate === 'good') {
-        newBox = Math.min(5, prev.box + 1);
-      } else if (rate === 'easy') {
-        newBox = Math.min(5, prev.box + 2);
-      }
+      if (rate === 'again' || rate === 'hard') {
+        sessionRequeueMap[card.id] = rate;
+        if (rate === 'again') {
+          newBox = 1;
+          lapses++;
+        } else {
+          newBox = Math.max(1, prev.box);
+        }
+        // Re-insert with spacing so the user must recall it again before finishing
+        const spacing = rate === 'again' ? 2 : 5;
+        const insertIdx = studyQueue.length === 0 ? 0 : Math.min(studyQueue.length, spacing);
+        studyQueue.splice(insertIdx, 0, card);
 
-      const daysToAdd = rate === 'hard' ? 1 : SRS_INTERVALS[newBox];
-      state.progress[card.id] = {
-        box: newBox,
-        nextReview: addDaysStr(daysToAdd),
-        lapses,
-        lastReviewed: today
-      };
+        state.progress[card.id] = {
+          box: newBox,
+          nextReview: addDaysStr(1),
+          lapses,
+          lastReviewed: today
+        };
+      } else {
+        // 'good' or 'easy' -> card passes mastery loop for today
+        delete sessionRequeueMap[card.id];
+        if (wasRetried) {
+          newBox = 1; // Conservative 1-day interval if previously missed in this session
+        } else if (rate === 'good') {
+          newBox = Math.min(5, prev.box + 1);
+        } else if (rate === 'easy') {
+          newBox = Math.min(5, prev.box + 2);
+        }
 
-      if (rate !== 'again') {
+        const daysToAdd = SRS_INTERVALS[newBox];
+        state.progress[card.id] = {
+          box: newBox,
+          nextReview: addDaysStr(daysToAdd),
+          lapses,
+          lastReviewed: today
+        };
+
+        sessionMastered++;
         state.stats.reviewedToday++;
         if (wasNew) state.stats.newToday++;
         if (state.stats.lastStudyDate !== today) {
@@ -1508,7 +1655,7 @@
 
         const SWIPE_META = {
           again: { text: 'QUÊN • ÔN LẠI', cls: 'border-rose-500 text-[#830D57]', bg: 'bg-[#830D57]/10' },
-          hard:  { text: 'KHÓ • 1 NGÀY',  cls: 'border-amber-500 text-[#DE823B]', bg: 'bg-[#DE823B]/10' },
+          hard:  { text: 'KHÓ • ÔN LẠI',  cls: 'border-amber-500 text-[#DE823B]', bg: 'bg-[#DE823B]/10' },
           good:  { text: 'NHỚ • LÊN HỘP', cls: 'border-[#2F885B] text-[#2F885B]', bg: 'bg-[#2F885B]/10' },
           easy:  { text: 'THUỘC LÀU',     cls: 'border-[#1B2B73] text-[#1B2B73]', bg: 'bg-[#1B2B73]/100/10' }
         };
@@ -1535,34 +1682,45 @@
 
         window.triggerCardSwipe = animateAndRate;
 
+        let horizontalLocked = false;
         wrap.addEventListener('pointerdown', (e) => {
           if (e.target.closest('button') || studyQueue.length === 0) return;
           dragging = true;
+          horizontalLocked = false;
           activePointerId = e.pointerId;
           startX = e.clientX;
           startY = e.clientY;
           dx = 0;
           dy = 0;
           wrap.classList.remove('swipe-spring');
-          try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
         });
 
         wrap.addEventListener('pointermove', (e) => {
           if (!dragging || e.pointerId !== activePointerId) return;
           dx = e.clientX - startX;
           dy = e.clientY - startY;
-          const dist = Math.hypot(dx, dy);
-          wrap.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx * 0.04}deg)`;
 
-          if (dist > 18) {
-            const rate = getSwipeRate(dx, dy);
+          if (!horizontalLocked) {
+            if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+              dragging = false;
+              wrap.style.transform = '';
+              stamp.style.opacity = '0';
+              return;
+            }
+            if (Math.abs(dx) > 12 && Math.abs(dx) >= Math.abs(dy)) {
+              horizontalLocked = true;
+              try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+            }
+          }
+
+          if (horizontalLocked) {
+            wrap.style.transform = `translate(${dx}px, ${dy * 0.2}px) rotate(${dx * 0.04}deg)`;
+            const rate = dx < 0 ? 'again' : 'good';
             const meta = SWIPE_META[rate];
             badge.textContent = meta.text;
             badge.className = `px-5 py-2 rounded-2xl border-4 font-extrabold text-xl sm:text-2xl tracking-wider uppercase shadow-lg bg-white/95 backdrop-blur-sm ${meta.cls}`;
             stamp.className = `pointer-events-none absolute inset-0 z-20 rounded-3xl flex items-center justify-center transition-opacity duration-75 ${meta.bg}`;
-            stamp.style.opacity = String(Math.min(1, dist / 85));
-          } else {
-            stamp.style.opacity = '0';
+            stamp.style.opacity = String(Math.min(1, Math.abs(dx) / 85));
           }
         });
 
@@ -1572,7 +1730,6 @@
           try { wrap.releasePointerCapture(e.pointerId); } catch (err) {}
           const dist = Math.hypot(dx, dy);
           if (dist < 10) {
-            // Treat as tap/click -> flip card
             wrap.classList.add('swipe-spring');
             wrap.style.transform = '';
             stamp.style.opacity = '0';
@@ -1580,9 +1737,8 @@
             document.getElementById('flashcardEl').classList.toggle('flipped', isFlipped);
             return;
           }
-          if (dist >= 80) {
-            const rate = getSwipeRate(dx, dy);
-            animateAndRate(rate);
+          if (horizontalLocked && Math.abs(dx) >= 80) {
+            animateAndRate(dx < 0 ? 'again' : 'good');
           } else {
             wrap.classList.add('swipe-spring');
             wrap.style.transform = '';
@@ -1604,11 +1760,79 @@
         if (studyQueue[0]) speakChinese(studyQueue[0].hanzi);
       });
 
+      document.getElementById('fcHintBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (studyQueue.length === 0) return;
+        const card = studyQueue[0];
+        const hintEl = document.getElementById('fcFrontHint');
+        if (studyDirection === 'zh-vi') {
+          hintEl.textContent = card.pinyin ? `Pinyin: ${card.pinyin}` : `Loại: ${card.type}`;
+        } else {
+          const firstChar = card.hanzi ? card.hanzi.slice(0, 1) : '';
+          hintEl.textContent = `Gợi ý: ${firstChar}… (${card.pinyin || card.type})`;
+        }
+        hintEl.classList.remove('hidden');
+        document.getElementById('fcHintBtn').classList.add('hidden');
+      });
+
+      document.getElementById('fcUndoBtn').addEventListener('click', () => {
+        if (!lastActionSnapshot) return;
+        const snap = lastActionSnapshot;
+        studyQueue = snap.studyQueue.slice();
+        sessionTotal = snap.sessionTotal;
+        sessionMastered = snap.sessionMastered;
+        sessionRequeueMap = Object.assign({}, snap.sessionRequeueMap);
+        if (snap.prevProgress) {
+          state.progress[snap.cardId] = snap.prevProgress;
+        } else {
+          delete state.progress[snap.cardId];
+        }
+        state.stats = Object.assign({}, snap.prevStats);
+        lastActionSnapshot = null;
+        saveState();
+        document.getElementById('headerStreak').textContent = state.stats.streak;
+        renderFlashcard();
+        showToast('Đã quay lại thẻ vừa rồi', 'info');
+      });
+
+      document.getElementById('fcShuffleBtn').addEventListener('click', () => {
+        if (studyQueue.length < 2) {
+          showToast('Cần ít nhất 2 thẻ để trộn', 'info');
+          return;
+        }
+        for (let i = studyQueue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = studyQueue[i];
+          studyQueue[i] = studyQueue[j];
+          studyQueue[j] = tmp;
+        }
+        renderFlashcard();
+        showToast('Đã trộn ngẫu nhiên thứ tự thẻ!', 'success');
+      });
+
       document.querySelectorAll('.srs-rate-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           if (window.triggerCardSwipe) window.triggerCardSwipe(btn.dataset.rate);
           else rateCurrentCard(btn.dataset.rate);
         });
+      });
+
+      document.getElementById('reviewWeakCardsBtn').addEventListener('click', () => {
+        const pool = getFilteredPool(selectedDecks);
+        const weak = pool.filter(c => {
+          const p = state.progress[c.id];
+          return p && (p.box === 1 || (p.lapses || 0) > 0);
+        });
+        if (weak.length === 0) {
+          showToast('Tuyệt vời! Không có từ nào ở Hộp 1 / Chưa nhớ.', 'success');
+          return;
+        }
+        studyQueue = weak.slice();
+        sessionTotal = studyQueue.length;
+        sessionMastered = 0;
+        sessionRequeueMap = {};
+        renderFlashcard();
+        showToast(`Đã mở ${weak.length} từ chưa nhớ (Hộp 1) để ôn lại`, 'info');
       });
 
       document.getElementById('extraPracticeBtn').addEventListener('click', () => {
@@ -1621,8 +1845,84 @@
       });
 
       document.getElementById('goQuizFromDoneBtn').addEventListener('click', () => {
-        generateQuiz(5);
-        switchTab('quiz');
+        if (sessionStudiedIds.length >= 4) {
+          const studiedSet = new Set(sessionStudiedIds);
+          const studiedCards = state.cards.filter(c => studiedSet.has(c.id));
+          quizQuestions = studiedCards.slice(0, 8).map((card, i) => {
+            const distractors = state.cards.filter(c => c.id !== card.id).sort(() => Math.random() - 0.5).slice(0, 3);
+            const askMeaning = i % 2 === 0;
+            return {
+              idx: i, card, askMeaning,
+              prompt: askMeaning ? `Chọn nghĩa đúng của: ${card.hanzi}` : `Chọn từ / cấu trúc tương ứng với: "${card.meaning}"`,
+              options: [card, ...distractors].sort(() => Math.random() - 0.5).map(o => ({ id: o.id, label: askMeaning ? o.meaning : o.hanzi })),
+              correctId: card.id
+            };
+          });
+          quizAnswers = {};
+          quizSubmitted = false;
+          switchTab('quiz');
+          showToast('Đã tạo bài kiểm tra chốt phiên từ chính các từ vừa học!', 'info');
+        } else {
+          generateQuiz(5);
+          switchTab('quiz');
+        }
+      });
+
+      document.getElementById('quickReviewWeakBtn').addEventListener('click', () => {
+        const weak = state.cards.filter(c => {
+          const p = state.progress[c.id];
+          return p && (p.box === 1 || (p.lapses || 0) > 0);
+        });
+        if (weak.length === 0) return;
+        studyQueue = weak.slice();
+        sessionTotal = studyQueue.length;
+        sessionMastered = 0;
+        sessionRequeueMap = {};
+        sessionStudiedIds = [];
+        lastActionSnapshot = null;
+        studyMode = 'flashcard';
+        switchTab('study');
+        showToast(`Đang ôn cấp tốc ${weak.length} từ hay quên`, 'info');
+      });
+
+      document.getElementById('weakWordsList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.weak-speak-btn');
+        if (btn) speakChinese(btn.dataset.weakSpeak);
+      });
+
+      document.getElementById('exportProgressBtn').addEventListener('click', () => {
+        const payload = { progress: state.progress, stats: state.stats };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(encoded).then(() => showToast('Đã sao chép mã tiến độ! Hãy dán lưu hoặc gửi sang thiết bị khác.', 'success')).catch(() => fallbackCopy(encoded));
+        } else {
+          fallbackCopy(encoded);
+        }
+      });
+
+      document.getElementById('importProgressBtn').addEventListener('click', () => {
+        const raw = document.getElementById('importProgressInput').value.trim();
+        if (!raw) {
+          showToast('Vui lòng dán mã tiến độ vào ô trước khi khôi phục', 'warn');
+          return;
+        }
+        try {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(raw))));
+          if (decoded && decoded.progress) {
+            state.progress = decoded.progress;
+            if (decoded.stats) state.stats = Object.assign(state.stats, decoded.stats);
+            saveState();
+            document.getElementById('importProgressInput').value = '';
+            buildStudyQueue(false);
+            renderTodayDashboard();
+            renderLibrary();
+            showToast('Khôi phục tiến độ SRS thành công!', 'success');
+          } else {
+            showToast('Mã tiến độ không hợp lệ', 'error');
+          }
+        } catch (err) {
+          showToast('Mã tiến độ không đúng định dạng', 'error');
+        }
       });
 
       // Keyboard Space to flip & Arrow keys to swipe in flashcard mode
@@ -1681,13 +1981,20 @@
         const targetClean = item.hanzi.replace(/\s+/g, '');
         const fb = document.getElementById('frameFeedback');
         fb.classList.remove('hidden');
+        const p = state.progress[item.id] || { box: 0, lapses: 0 };
         if (userStr === targetClean) {
+          const nb = Math.min(5, (p.box || 0) + 1);
+          state.progress[item.id] = { box: nb, nextReview: addDaysStr(SRS_INTERVALS[nb]), lapses: p.lapses || 0, lastReviewed: todayStr() };
+          state.stats.reviewedToday++;
+          saveState();
           fb.className = 'rounded-xl p-3 text-sm font-semibold bg-[#2F885B]/10 text-[#2F885B] border border-[#2F885B]/30';
-          fb.textContent = `Chính xác! ${item.hanzi} (${item.pinyin})`;
+          fb.textContent = `Chính xác! ${item.hanzi} (${item.pinyin}) — Đã ghi nhận lên Hộp ${nb}`;
           speakChinese(item.hanzi);
         } else {
+          state.progress[item.id] = { box: 1, nextReview: addDaysStr(1), lapses: (p.lapses || 0) + 1, lastReviewed: todayStr() };
+          saveState();
           fb.className = 'rounded-xl p-3 text-sm font-medium bg-[#830D57]/10 text-[#830D57] border border-[#830D57]/30';
-          fb.textContent = `Chưa khớp. Đáp án chuẩn: ${item.hanzi}`;
+          fb.textContent = `Chưa khớp. Đáp án chuẩn: ${item.hanzi} (Đã đưa về Hộp 1 để ôn lại)`;
         }
       });
 
@@ -1703,13 +2010,20 @@
         const val = document.getElementById('clozeInput').value.trim();
         const fb = document.getElementById('clozeFeedback');
         fb.classList.remove('hidden');
+        const p = state.progress[item.id] || { box: 0, lapses: 0 };
         if (val === clozeTarget) {
+          const nb = Math.min(5, (p.box || 0) + 1);
+          state.progress[item.id] = { box: nb, nextReview: addDaysStr(SRS_INTERVALS[nb]), lapses: p.lapses || 0, lastReviewed: todayStr() };
+          state.stats.reviewedToday++;
+          saveState();
           fb.className = 'rounded-xl p-3.5 text-sm bg-[#2F885B]/10 text-[#2F885B] border border-[#2F885B]/30';
-          fb.innerHTML = `<strong>Chính xác!</strong> <span class="zh">${escapeHtml(item.hanzi)}</span> — ${escapeHtml(item.meaning)}`;
+          fb.innerHTML = `<strong>Chính xác!</strong> <span class="zh">${escapeHtml(item.hanzi)}</span> — ${escapeHtml(item.meaning)} (Hộp ${nb})`;
           speakChinese(item.hanzi);
         } else {
+          state.progress[item.id] = { box: 1, nextReview: addDaysStr(1), lapses: (p.lapses || 0) + 1, lastReviewed: todayStr() };
+          saveState();
           fb.className = 'rounded-xl p-3.5 text-sm bg-[#830D57]/10 text-[#830D57] border border-[#830D57]/30';
-          fb.innerHTML = `<strong>Chưa đúng.</strong> Phần cần điền là: <strong class="zh">${escapeHtml(clozeTarget)}</strong> (Đầy đủ: <span class="zh">${escapeHtml(item.hanzi)}</span>)`;
+          fb.innerHTML = `<strong>Chưa đúng.</strong> Phần cần điền là: <strong class="zh">${escapeHtml(clozeTarget)}</strong> (Đầy đủ: <span class="zh">${escapeHtml(item.hanzi)}</span> — Đã đưa về Hộp 1)`;
         }
       });
 
@@ -1919,6 +2233,15 @@
           .then(r => r.json())
           .then(data => {
             if (data && Array.isArray(data.cards) && data.cards.length > 0) {
+              const oldIds = new Set(state.cards.map(c => c.id));
+              const diffMap = {};
+              data.cards.forEach(c => {
+                if (!oldIds.has(c.id)) {
+                  const d = c.deck || 'Chung';
+                  diffMap[d] = (diffMap[d] || 0) + 1;
+                }
+              });
+              newCardsByDeck = diffMap;
               state.cards = data.cards;
               state.sheetConfig.lastSynced = new Date().toLocaleString('vi-VN');
               saveState();
