@@ -41,9 +41,18 @@
     #swipeCardWrap {
       touch-action: pan-y;
       will-change: transform, opacity;
+      -webkit-user-select: none;
+      user-select: none;
     }
     .swipe-spring {
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    @keyframes cardPopIn {
+      0% { transform: scale(0.96); opacity: 0.6; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .card-enter {
+      animation: cardPopIn 0.18s ease-out;
     }
     :root {
       --c-navy: #1B2B73;
@@ -1179,6 +1188,9 @@
       wrap.classList.add('swipe-spring');
       wrap.style.transform = '';
       wrap.style.opacity = '1';
+      wrap.classList.remove('card-enter');
+      void wrap.offsetWidth;
+      wrap.classList.add('card-enter');
       document.getElementById('swipeStamp').style.opacity = '0';
 
       document.getElementById('fcDeckBadge').textContent = card.deck || 'Chung';
@@ -1649,105 +1661,160 @@
         const wrap = document.getElementById('swipeCardWrap');
         const stamp = document.getElementById('swipeStamp');
         const badge = document.getElementById('swipeStampBadge');
-        let dragging = false;
-        let startX = 0, startY = 0, dx = 0, dy = 0;
-        let activePointerId = null;
+        let startX = 0, startY = 0, dx = 0, dy = 0, startTime = 0;
+        let gestureLock = null;
+        let mouseDown = false;
+        let suppressNextClick = false;
 
         const SWIPE_META = {
-          again: { text: 'QUÊN • ÔN LẠI', cls: 'border-rose-500 text-[#830D57]', bg: 'bg-[#830D57]/10' },
-          hard:  { text: 'KHÓ • ÔN LẠI',  cls: 'border-amber-500 text-[#DE823B]', bg: 'bg-[#DE823B]/10' },
-          good:  { text: 'NHỚ • LÊN HỘP', cls: 'border-[#2F885B] text-[#2F885B]', bg: 'bg-[#2F885B]/10' },
-          easy:  { text: 'THUỘC LÀU',     cls: 'border-[#1B2B73] text-[#1B2B73]', bg: 'bg-[#1B2B73]/100/10' }
+          again: { text: 'QUÊN • ÔN LẠI', cls: 'border-[#830D57] text-[#830D57]', bg: 'bg-[#830D57]/15' },
+          hard:  { text: 'KHÓ • ÔN LẠI',  cls: 'border-[#DE823B] text-[#DE823B]', bg: 'bg-[#DE823B]/15' },
+          good:  { text: 'NHỚ • LÊN HỘP', cls: 'border-[#2F885B] text-[#2F885B]', bg: 'bg-[#2F885B]/15' },
+          easy:  { text: 'THUỘC LÀU',     cls: 'border-[#1B2B73] text-[#1B2B73]', bg: 'bg-[#1B2B73]/15' }
         };
-
-        function getSwipeRate(x, y) {
-          if (Math.abs(x) >= Math.abs(y)) {
-            return x < 0 ? 'again' : 'good';
-          }
-          return y < 0 ? 'hard' : 'easy';
-        }
 
         function animateAndRate(rate) {
           const fly = {
-            again: 'translate(-420px, 20px) rotate(-18deg)',
-            good:  'translate(420px, 20px) rotate(18deg)',
-            hard:  'translate(0px, -360px) rotate(-4deg)',
-            easy:  'translate(0px, 360px) rotate(4deg)'
+            again: 'translate3d(-440px, 16px, 0) rotate(-16deg)',
+            good:  'translate3d(440px, 16px, 0) rotate(16deg)',
+            hard:  'translate3d(0px, -360px, 0) rotate(-4deg)',
+            easy:  'translate3d(0px, 360px, 0) rotate(4deg)'
           };
           wrap.classList.add('swipe-spring');
           wrap.style.transform = fly[rate];
           wrap.style.opacity = '0';
-          setTimeout(() => rateCurrentCard(rate), 210);
+          setTimeout(() => rateCurrentCard(rate), 180);
         }
 
         window.triggerCardSwipe = animateAndRate;
 
-        let horizontalLocked = false;
-        wrap.addEventListener('pointerdown', (e) => {
-          if (e.target.closest('button') || studyQueue.length === 0) return;
-          dragging = true;
-          horizontalLocked = false;
-          activePointerId = e.pointerId;
+        function updateVisualDrag(x, y) {
+          wrap.style.transform = `translate3d(${x}px, ${y * 0.1}px, 0) rotate(${x * 0.045}deg)`;
+          const rate = x < 0 ? 'again' : 'good';
+          const meta = SWIPE_META[rate];
+          badge.textContent = meta.text;
+          badge.className = `px-5 py-2 rounded-2xl border-4 font-extrabold text-xl sm:text-2xl tracking-wider uppercase shadow-lg bg-white/95 backdrop-blur-sm ${meta.cls}`;
+          stamp.className = `pointer-events-none absolute inset-0 z-20 rounded-3xl flex items-center justify-center ${meta.bg}`;
+          stamp.style.opacity = String(Math.min(1, Math.abs(x) / 75));
+        }
+
+        function resetVisual() {
+          wrap.classList.add('swipe-spring');
+          wrap.style.transform = '';
+          stamp.style.opacity = '0';
+        }
+
+        function flipCard() {
+          isFlipped = !isFlipped;
+          document.getElementById('flashcardEl').classList.toggle('flipped', isFlipped);
+        }
+
+        wrap.addEventListener('touchstart', (e) => {
+          if (e.target.closest('button') || studyQueue.length === 0 || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          startX = t.clientX;
+          startY = t.clientY;
+          dx = 0;
+          dy = 0;
+          startTime = Date.now();
+          gestureLock = null;
+          wrap.classList.remove('swipe-spring');
+        }, { passive: true });
+
+        wrap.addEventListener('touchmove', (e) => {
+          if (studyQueue.length === 0 || e.touches.length !== 1 || gestureLock === 'vertical') return;
+          const t = e.touches[0];
+          dx = t.clientX - startX;
+          dy = t.clientY - startY;
+
+          if (gestureLock === null) {
+            if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+              if (Math.abs(dx) >= Math.abs(dy) * 0.75) {
+                gestureLock = 'horizontal';
+              } else {
+                gestureLock = 'vertical';
+                resetVisual();
+                return;
+              }
+            } else {
+              return;
+            }
+          }
+
+          if (gestureLock === 'horizontal') {
+            if (e.cancelable) e.preventDefault();
+            updateVisualDrag(dx, dy);
+          }
+        }, { passive: false });
+
+        wrap.addEventListener('touchend', (e) => {
+          if (gestureLock === 'vertical') {
+            gestureLock = null;
+            return;
+          }
+          const elapsed = Math.max(1, Date.now() - startTime);
+          const velocity = Math.abs(dx) / elapsed;
+          const dist = Math.hypot(dx, dy);
+
+          if (gestureLock === null && dist < 8 && !e.target.closest('button')) {
+            suppressNextClick = true;
+            resetVisual();
+            flipCard();
+            return;
+          }
+
+          if (gestureLock === 'horizontal' && (Math.abs(dx) >= 75 || (Math.abs(dx) >= 38 && velocity >= 0.3))) {
+            animateAndRate(dx < 0 ? 'again' : 'good');
+          } else {
+            resetVisual();
+          }
+          gestureLock = null;
+        });
+
+        wrap.addEventListener('touchcancel', () => {
+          gestureLock = null;
+          resetVisual();
+        });
+
+        wrap.addEventListener('mousedown', (e) => {
+          if (e.target.closest('button') || studyQueue.length === 0 || e.button !== 0) return;
+          mouseDown = true;
           startX = e.clientX;
           startY = e.clientY;
           dx = 0;
           dy = 0;
+          startTime = Date.now();
           wrap.classList.remove('swipe-spring');
         });
 
-        wrap.addEventListener('pointermove', (e) => {
-          if (!dragging || e.pointerId !== activePointerId) return;
+        window.addEventListener('mousemove', (e) => {
+          if (!mouseDown) return;
           dx = e.clientX - startX;
           dy = e.clientY - startY;
-
-          if (!horizontalLocked) {
-            if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
-              dragging = false;
-              wrap.style.transform = '';
-              stamp.style.opacity = '0';
-              return;
-            }
-            if (Math.abs(dx) > 12 && Math.abs(dx) >= Math.abs(dy)) {
-              horizontalLocked = true;
-              try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
-            }
-          }
-
-          if (horizontalLocked) {
-            wrap.style.transform = `translate(${dx}px, ${dy * 0.2}px) rotate(${dx * 0.04}deg)`;
-            const rate = dx < 0 ? 'again' : 'good';
-            const meta = SWIPE_META[rate];
-            badge.textContent = meta.text;
-            badge.className = `px-5 py-2 rounded-2xl border-4 font-extrabold text-xl sm:text-2xl tracking-wider uppercase shadow-lg bg-white/95 backdrop-blur-sm ${meta.cls}`;
-            stamp.className = `pointer-events-none absolute inset-0 z-20 rounded-3xl flex items-center justify-center transition-opacity duration-75 ${meta.bg}`;
-            stamp.style.opacity = String(Math.min(1, Math.abs(dx) / 85));
+          if (Math.abs(dx) > 6) {
+            updateVisualDrag(dx, dy);
           }
         });
 
-        function endDrag(e) {
-          if (!dragging || e.pointerId !== activePointerId) return;
-          dragging = false;
-          try { wrap.releasePointerCapture(e.pointerId); } catch (err) {}
+        window.addEventListener('mouseup', (e) => {
+          if (!mouseDown) return;
+          mouseDown = false;
+          const elapsed = Math.max(1, Date.now() - startTime);
+          const velocity = Math.abs(dx) / elapsed;
           const dist = Math.hypot(dx, dy);
-          if (dist < 10) {
-            wrap.classList.add('swipe-spring');
-            wrap.style.transform = '';
-            stamp.style.opacity = '0';
-            isFlipped = !isFlipped;
-            document.getElementById('flashcardEl').classList.toggle('flipped', isFlipped);
+
+          if (dist < 8 && !e.target.closest('button')) {
+            if (!suppressNextClick) flipCard();
+            suppressNextClick = false;
+            resetVisual();
             return;
           }
-          if (horizontalLocked && Math.abs(dx) >= 80) {
+          if (Math.abs(dx) >= 75 || (Math.abs(dx) >= 38 && velocity >= 0.3)) {
             animateAndRate(dx < 0 ? 'again' : 'good');
           } else {
-            wrap.classList.add('swipe-spring');
-            wrap.style.transform = '';
-            stamp.style.opacity = '0';
+            resetVisual();
           }
-        }
-
-        wrap.addEventListener('pointerup', endDrag);
-        wrap.addEventListener('pointercancel', endDrag);
+        });
       })();
 
       document.getElementById('fcSpeakFrontBtn').addEventListener('click', (e) => {
