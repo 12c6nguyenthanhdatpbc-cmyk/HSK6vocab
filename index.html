@@ -268,16 +268,21 @@
             <div id="selectedDecksSummary" class="text-sm font-bold text-slate-900">Tất cả bài học</div>
             <div class="text-[11px] text-slate-500">Bấm vào từng thẻ bài học bên dưới để bật/tắt bài muốn ôn hôm nay.</div>
           </div>
-          <div>
-            <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
-              <span>Chỉ tiêu từ mới mỗi ngày</span>
-              <span id="goalBadge" class="text-[#1B2B73] font-bold">10 từ</span>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-600">
+              <span>Số từ mới muốn học</span>
+              <span id="goalBadge" class="text-[#1B2B73] font-bold">20 từ</span>
             </div>
-            <div class="grid grid-cols-4 gap-1.5" id="goalButtons">
-              <button data-goal="5" class="goal-btn py-1.5 rounded-lg text-xs font-semibold border">5</button>
+            <div class="grid grid-cols-5 gap-1.5" id="goalButtons">
               <button data-goal="10" class="goal-btn py-1.5 rounded-lg text-xs font-semibold border">10</button>
-              <button data-goal="15" class="goal-btn py-1.5 rounded-lg text-xs font-semibold border">15</button>
               <button data-goal="20" class="goal-btn py-1.5 rounded-lg text-xs font-semibold border">20</button>
+              <button data-goal="30" class="goal-btn py-1.5 rounded-lg text-xs font-semibold border">30</button>
+              <button data-goal="50" class="goal-btn py-1.5 rounded-lg text-xs font-semibold border">50</button>
+              <button data-goal="9999" class="goal-btn py-1.5 rounded-lg text-xs font-semibold border">Tất cả</button>
+            </div>
+            <div class="flex items-center gap-1.5 pt-0.5">
+              <input id="customGoalInput" type="number" min="1" max="9999" placeholder="Hoặc nhập số từ tùy ý (VD: 40, 80...)" class="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D8999]" />
+              <button id="applyCustomGoalBtn" type="button" class="px-3 py-1.5 rounded-lg bg-[#1D8999] hover:bg-[#176f7d] text-white text-xs font-semibold shrink-0 transition">Chọn</button>
             </div>
           </div>
         </div>
@@ -840,7 +845,7 @@
       stats: {
         streak: 1,
         lastStudyDate: '',
-        dailyGoal: 10,
+        dailyGoal: 20,
         reviewedToday: 0,
         newToday: 0,
         todayDate: ''
@@ -943,7 +948,7 @@
         state = {
           cards: loaded.cards,
           progress: loaded.progress || {},
-          stats: Object.assign({ streak: 1, lastStudyDate: '', dailyGoal: 10, reviewedToday: 0, newToday: 0, todayDate: todayStr(), selectedDecks: ['ALL'] }, loaded.stats || {}),
+          stats: Object.assign({ streak: 1, lastStudyDate: '', dailyGoal: 20, reviewedToday: 0, newToday: 0, todayDate: todayStr(), selectedDecks: ['ALL'] }, loaded.stats || {}),
           sheetConfig: Object.assign({ webAppUrl: 'https://script.google.com/macros/s/AKfycbzrD3-m6q0FBVzbKjUC6KkZeADDlMMaxpGPsPWmz-3Rc99gS_Uz156Wc35ngH5kyfn0VQ/exec', lastSynced: '' }, loaded.sheetConfig || {})
         };
         if (Array.isArray(state.stats.selectedDecks) && state.stats.selectedDecks.length > 0) {
@@ -1020,7 +1025,7 @@
         }
       });
 
-      const remainingNewQuota = includeExtraNew ? 10 : Math.max(0, state.stats.dailyGoal - state.stats.newToday);
+      const remainingNewQuota = state.stats.dailyGoal >= 9999 ? fresh.length : (includeExtraNew ? Math.min(20, fresh.length) : Math.max(0, state.stats.dailyGoal - state.stats.newToday));
       const selectedNew = fresh.slice(0, remainingNewQuota);
       studyQueue = [...due, ...selectedNew];
       quizletRound = 1;
@@ -1091,16 +1096,17 @@
         }
       });
 
-      const newQuotaLeft = Math.min(newAvail, Math.max(0, state.stats.dailyGoal - state.stats.newToday));
+      const isAllGoal = state.stats.dailyGoal >= 9999;
+      const newQuotaLeft = isAllGoal ? newAvail : Math.min(newAvail, Math.max(0, state.stats.dailyGoal - state.stats.newToday));
 
       document.getElementById('headerStreak').textContent = state.stats.streak || 0;
       document.getElementById('kpiDue').textContent = dueCount;
       document.getElementById('kpiNewLeft').textContent = newQuotaLeft;
-      document.getElementById('kpiGoalSub').textContent = `Mục tiêu: ${state.stats.dailyGoal} từ mới/ngày`;
+      document.getElementById('kpiGoalSub').textContent = isAllGoal ? 'Mục tiêu: Toàn bộ từ chưa học' : `Mục tiêu: ${state.stats.dailyGoal} từ mới/phiên`;
       document.getElementById('kpiDoneToday').textContent = state.stats.reviewedToday;
       document.getElementById('kpiTotalCards').textContent = state.cards.length;
       document.getElementById('kpiMasteredSub').textContent = `${masteredCount} thẻ đã ghi nhớ sâu (Hộp 5)`;
-      document.getElementById('goalBadge').textContent = `${state.stats.dailyGoal} từ`;
+      document.getElementById('goalBadge').textContent = isAllGoal ? 'Tất cả' : `${state.stats.dailyGoal} từ`;
 
       // Selected decks summary & Lesson Cards Grid
       const decks = getUniqueDecks();
@@ -1771,14 +1777,27 @@
         renderTodayDashboard();
       });
 
+      function setStudyGoal(val) {
+        const num = Math.max(1, Math.min(9999, Number(val) || 20));
+        state.stats.dailyGoal = num;
+        saveState();
+        buildStudyQueue(false);
+        renderTodayDashboard();
+        showToast(num >= 9999 ? 'Đã chọn học toàn bộ từ mới trong bài!' : `Đã chọn ${num} từ mới cho phiên học`, 'success');
+      }
+
       document.querySelectorAll('.goal-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.stats.dailyGoal = Number(btn.dataset.goal);
-          saveState();
-          buildStudyQueue(false);
-          renderTodayDashboard();
-          showToast(`Đã đặt mục tiêu ${state.stats.dailyGoal} từ mới/ngày`, 'success');
-        });
+        btn.addEventListener('click', () => setStudyGoal(btn.dataset.goal));
+      });
+
+      document.getElementById('applyCustomGoalBtn').addEventListener('click', () => {
+        const val = parseInt(document.getElementById('customGoalInput').value, 10);
+        if (!val || val < 1) {
+          showToast('Vui lòng nhập số từ lớn hơn 0', 'warn');
+          return;
+        }
+        setStudyGoal(val);
+        document.getElementById('customGoalInput').value = '';
       });
 
       // Study mode controls
