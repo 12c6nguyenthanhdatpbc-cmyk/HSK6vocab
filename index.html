@@ -29,7 +29,8 @@
     }
     .preserve-3d {
       transform-style: preserve-3d;
-      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
     }
     .flipped {
       transform: rotateY(180deg);
@@ -37,9 +38,10 @@
     .backface-hidden {
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+      transform: translate3d(0, 0, 0);
     }
     .rotate-y-180 {
-      transform: rotateY(180deg);
+      transform: rotateY(180deg) translate3d(0, 0, 0);
     }
     #swipeCardWrap {
       touch-action: pan-y;
@@ -48,14 +50,14 @@
       user-select: none;
     }
     .swipe-spring {
-      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
     @keyframes cardPopIn {
-      0% { transform: scale(0.96); opacity: 0.6; }
-      100% { transform: scale(1); opacity: 1; }
+      0% { transform: translate3d(0, 6px, 0) scale(0.985); opacity: 0.45; }
+      100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
     }
     .card-enter {
-      animation: cardPopIn 0.18s ease-out;
+      animation: cardPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     :root {
       --c-navy: #1B2B73;
@@ -1322,15 +1324,20 @@
       const card = studyQueue[0];
       const prog = state.progress[card.id] || { box: 0 };
       isFlipped = false;
-      document.getElementById('flashcardEl').classList.remove('flipped');
+      const fcEl = document.getElementById('flashcardEl');
+      fcEl.style.transition = 'none';
+      fcEl.classList.remove('flipped');
+      void fcEl.offsetWidth;
+      fcEl.style.transition = '';
+
       document.getElementById('fcFrontHint').classList.add('hidden');
       document.getElementById('fcHintBtn').classList.remove('hidden');
       document.getElementById('fcUndoBtn').disabled = !lastActionSnapshot;
+
       const wrap = document.getElementById('swipeCardWrap');
-      wrap.classList.add('swipe-spring');
+      wrap.classList.remove('swipe-spring', 'card-enter');
       wrap.style.transform = '';
       wrap.style.opacity = '1';
-      wrap.classList.remove('card-enter');
       void wrap.offsetWidth;
       wrap.classList.add('card-enter');
       document.getElementById('swipeStamp').style.opacity = '0';
