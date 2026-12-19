@@ -247,15 +247,21 @@
               </div>
             </div>
 
-            <div class="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col gap-2.5">
+            <div class="lg:col-span-5 flex flex-col gap-2.5">
               <button id="startTodayBtn" class="w-full px-5 py-3.5 rounded-2xl bg-[#1B2B73] hover:bg-[#14215c] text-white font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2">
                 <i data-lucide="play" class="w-4 h-4 fill-current"></i>
                 <span>Bắt đầu học ngay</span>
               </button>
-              <button id="startQuickQuizBtn" class="w-full px-4 py-2.5 rounded-xl bg-[#DE823B]/15 hover:bg-[#DE823B]/25 text-[#9a4d14] font-semibold text-xs sm:text-sm border border-[#DE823B]/30 transition flex items-center justify-center gap-2">
-                <i data-lucide="zap" class="w-4 h-4"></i>
-                <span>Làm nhanh Mini-Test 5 câu</span>
-              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="startNewOnlyBtn" class="w-full px-3 py-2.5 rounded-xl bg-[#2F885B]/12 hover:bg-[#2F885B]/20 text-[#1d5e3d] font-semibold text-xs sm:text-sm border border-[#2F885B]/30 transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>Chỉ học từ mới</span>
+                </button>
+                <button id="startQuickQuizBtn" class="w-full px-3 py-2.5 rounded-xl bg-[#DE823B]/15 hover:bg-[#DE823B]/25 text-[#9a4d14] font-semibold text-xs sm:text-sm border border-[#DE823B]/30 transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                  <span>Mini-Test 5 câu</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -747,7 +753,7 @@
       { id: 'd3_6', hanzi: 'A一向与B共存', pinyin: 'A yīxiàng yǔ B gòngcún', meaning: 'A trước giờ luôn cùng tồn tại với B', type: 'Khung cấu trúc', expansion: '机遇与挑战共存', note: '一向 = từ trước đến nay (phó từ văn viết)', deck: 'Khung cấu trúc' }
     ];
 
-    const SRS_INTERVALS = [0, 1, 3, 7, 15, 30]; // Box 0..5 in days
+    const SRS_INTERVALS = [0, 3, 7, 14, 21, 30]; // Box 0..5 in days
     const STORAGE_KEY = 'yingying_hsk6_srs_v1';
     const STUDENT_KEY = 'yingying_hsk6_student_v1';
 
@@ -914,10 +920,16 @@
       try {
         if ('speechSynthesis' in window) {
           window.speechSynthesis.cancel();
+          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          const hasZh = voices.length === 0 || voices.some(v => (v.lang || '').toLowerCase().startsWith('zh'));
           const utter = new SpeechSynthesisUtterance(clean);
           utter.lang = 'zh-CN';
           utter.rate = 0.88;
           window.speechSynthesis.speak(utter);
+          if (!hasZh && !window._warnedNoZhVoice) {
+            window._warnedNoZhVoice = true;
+            showToast('Máy chưa có giọng tiếng Trung — mở bằng Chrome/Safari để nghe rõ hơn.', 'warn');
+          }
         } else {
           showToast('Trình duyệt chưa hỗ trợ đọc giọng nói', 'warn');
         }
@@ -938,7 +950,7 @@
       return state.cards.filter(c => set.has(c.deck || 'Chung'));
     }
 
-    function buildStudyQueue(includeExtraNew = false) {
+    function buildStudyQueue(includeExtraNew = false, onlyNew = false) {
       const today = todayStr();
       const pool = getFilteredPool(selectedDecks);
       const due = [];
@@ -953,9 +965,21 @@
         }
       });
 
-      const remainingNewQuota = state.stats.dailyGoal >= 9999 ? fresh.length : (includeExtraNew ? Math.min(20, fresh.length) : Math.max(0, state.stats.dailyGoal - state.stats.newToday));
-      const selectedNew = fresh.slice(0, remainingNewQuota);
-      studyQueue = [...due, ...selectedNew];
+      if (onlyNew) {
+        const newLimit = state.stats.dailyGoal >= 9999 ? fresh.length : Math.min(state.stats.dailyGoal, fresh.length);
+        studyQueue = fresh.slice(0, newLimit);
+      } else {
+        const isAllGoal = state.stats.dailyGoal >= 9999;
+        if (isAllGoal) {
+          studyQueue = [...due, ...fresh];
+        } else {
+          const cap = includeExtraNew ? Math.max(10, Math.min(20, state.stats.dailyGoal)) : state.stats.dailyGoal;
+          const selectedDue = includeExtraNew ? [] : due.slice(0, cap);
+          const slotsLeft = Math.max(0, cap - selectedDue.length);
+          const selectedNew = fresh.slice(0, slotsLeft);
+          studyQueue = [...selectedDue, ...selectedNew];
+        }
+      }
       quizletRound = 1;
       sessionTotal = studyQueue.length;
       sessionMastered = 0;
@@ -1105,10 +1129,10 @@
       // 5-Box SRS Bars
       const labels = [
         { name: 'Chưa học (Mới)', color: 'bg-slate-400' },
-        { name: 'Hộp 1 (Ôn sau 1 ngày)', color: 'bg-[#830D57]' },
-        { name: 'Hộp 2 (Ôn sau 3 ngày)', color: 'bg-[#DE823B]' },
-        { name: 'Hộp 3 (Ôn sau 7 ngày)', color: 'bg-[#1B2B73]/100' },
-        { name: 'Hộp 4 (Ôn sau 15 ngày)', color: 'bg-[#2F885B]' },
+        { name: 'Hộp 1 (Ôn sau 3 ngày)', color: 'bg-[#830D57]' },
+        { name: 'Hộp 2 (Ôn sau 7 ngày)', color: 'bg-[#DE823B]' },
+        { name: 'Hộp 3 (Ôn sau 14 ngày)', color: 'bg-[#1B2B73]/100' },
+        { name: 'Hộp 4 (Ôn sau 21 ngày)', color: 'bg-[#2F885B]' },
         { name: 'Hộp 5 (Thành thạo • 30 ngày)', color: 'bg-[#2F885B]' }
       ];
       const total = Math.max(1, pool.length);
@@ -1683,9 +1707,20 @@
 
       // Today dashboard controls
       document.getElementById('startTodayBtn').addEventListener('click', () => {
-        buildStudyQueue(false);
+        buildStudyQueue(false, false);
         studyMode = 'flashcard';
         switchTab('study');
+      });
+
+      document.getElementById('startNewOnlyBtn').addEventListener('click', () => {
+        buildStudyQueue(false, true);
+        if (studyQueue.length === 0) {
+          showToast('Bạn đã học hết từ mới trong bài này rồi! Bấm "Bắt đầu học ngay" để ôn lại từ đến hạn.', 'success');
+          return;
+        }
+        studyMode = 'flashcard';
+        switchTab('study');
+        showToast(`Đã mở ${studyQueue.length} từ mới chưa học!`, 'info');
       });
 
       document.getElementById('startQuickQuizBtn').addEventListener('click', () => {
@@ -2439,6 +2474,31 @@
           const r = await fetch(reqUrl);
           const data = await r.json();
           if (data && Array.isArray(data.cards) && data.cards.length > 0) {
+            // Preserve student progress by legacy ID or (deck + hanzi) so row inserts/edits never scramble progress
+            let migrated = false;
+            const prevByHanzi = {};
+            (state.cards || []).forEach(oc => {
+              if (oc && oc.hanzi && state.progress[oc.id]) {
+                prevByHanzi[(oc.deck || '') + '||' + oc.hanzi.trim()] = state.progress[oc.id];
+              }
+            });
+            data.cards.forEach(c => {
+              if (!c || !c.id || state.progress[c.id]) return;
+              if (classId && c.id.startsWith(classId + '_')) {
+                const legacyId = c.id.slice(classId.length + 1);
+                if (state.progress[legacyId]) {
+                  state.progress[c.id] = state.progress[legacyId];
+                  migrated = true;
+                  return;
+                }
+              }
+              const hk = (c.deck || '') + '||' + String(c.hanzi || '').trim();
+              if (prevByHanzi[hk]) {
+                state.progress[c.id] = prevByHanzi[hk];
+                migrated = true;
+              }
+            });
+            if (migrated) saveState();
             const oldIds = new Set(state.cards.map(c => c.id));
             const diffMap = {};
             data.cards.forEach(c => {
@@ -2554,6 +2614,16 @@
           applyStudentLoggedIn(saved);
         } else {
           document.getElementById('loginOverlay').classList.remove('hidden');
+          if (/Zalo/i.test(navigator.userAgent) && !document.getElementById('zaloTipBanner')) {
+            const box = document.getElementById('loginErrorMsg');
+            if (box && box.parentElement) {
+              const tip = document.createElement('div');
+              tip.id = 'zaloTipBanner';
+              tip.className = 'rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] px-3 py-2 leading-relaxed';
+              tip.textContent = 'Mẹo nhỏ: Bạn nên bấm dấu ⋯ → Mở bằng Safari/Chrome để lưu tiến độ học lâu dài và nghe phát âm tiếng Trung ổn định hơn.';
+              box.parentElement.insertBefore(tip, box);
+            }
+          }
         }
       }
 
@@ -2596,6 +2666,7 @@
       });
 
       document.getElementById('studentBadgeBtn').addEventListener('click', () => {
+        if (!confirm('Bạn có muốn đăng xuất khỏi tài khoản hiện tại không?')) return;
         sendSessionPing('Đã đăng xuất', true);
         if (sessionTimerHandle) clearInterval(sessionTimerHandle);
         if (heartbeatHandle) clearInterval(heartbeatHandle);
